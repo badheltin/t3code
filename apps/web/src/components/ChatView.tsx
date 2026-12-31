@@ -1,3 +1,4 @@
+import { Rain } from "./Rain";
 import {
   composerRequiresModifier,
   composerShortcutEmpty,
@@ -4341,8 +4342,9 @@ export default function ChatView(props: ChatViewProps) {
                 if (!event.isPrimary || event.button !== 0) return;
                 lockSelectionDuringTimelineDrag(composerOverlayElement, view);
               }}
-              className="relative flex min-h-0 flex-1 flex-col bg-background"
+              className="relative isolate flex min-h-0 flex-1 flex-col overflow-clip bg-background"
             >
+              <Rain />
               <ThreadWorkspaceMutationIdProvider workspace={threadWorkspace}>
                 <ThreadTimeline
                   turnNavigationRef={turnNavigationRef}

@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
-import { memo } from "react";
+import { memo, useState } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
@@ -53,6 +53,8 @@ import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUp
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { UsageLimitsSection } from "../usage/UsageLimits";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   isElectron,
@@ -243,6 +245,29 @@ function SidebarUtilityItem({
   );
 }
 
+/** Hovering shows the plan limits; clicking still opens the full Usage page. */
+function SidebarUsageItem({ label, onClick }: { label: string; onClick: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  return (
+    <SidebarMenuItem className="min-w-0 *:max-w-full">
+      <Popover onOpenChange={(open) => open && setNow(Date.now())}>
+        <PopoverTrigger
+          openOnHover
+          delay={100}
+          render={
+            <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
+              <ChartNoAxesColumnIcon />
+            </SidebarMenuButton>
+          }
+        />
+        <PopoverPopup side="top" align="start" width="lg">
+          <UsageLimitsSection selectedEnvironmentIds={null} hiddenProviders={new Set()} now={now} />
+        </PopoverPopup>
+      </Popover>
+    </SidebarMenuItem>
+  );
+}
+
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
@@ -338,11 +363,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             />
           ) : null}
           {!hiddenEntries.includes("usage") ? (
-            <SidebarUtilityItem
-              icon={<ChartNoAxesColumnIcon />}
-              label={gt`Usage`}
-              onClick={handleUsageClick}
-            />
+            <SidebarUsageItem label={gt`Usage`} onClick={handleUsageClick} />
           ) : null}
           <SidebarUtilityItem
             icon={
