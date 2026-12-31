@@ -37,6 +37,8 @@ import {
 
 import { type ComposerSlashCommand, type ComposerTriggerKind } from "../../composer-logic";
 import { observeResize } from "~/lib/observeResize";
+import { OpenBotMentionIcon } from "~/openbot/OpenBotMention";
+import { OPENBOT_MENTION_INSTANCE } from "~/openbot/openBotMentions";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { Command, CommandGroup, CommandItem, CommandList } from "../ui/command";
@@ -378,7 +380,9 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           className="size-4 shrink-0 text-secondary-label"
         />
       ) : null}
-      {props.item.type === "model" ? (
+      {props.item.type === "model" && props.item.instanceId === OPENBOT_MENTION_INSTANCE ? (
+        <OpenBotMentionIcon slug={props.item.model} size={16} />
+      ) : props.item.type === "model" ? (
         <ProviderInstanceIcon
           driverKind={props.item.driverKind}
           displayName={props.item.providerDisplayName}

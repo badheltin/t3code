@@ -99,6 +99,8 @@ import { parseWorkflowRunHref } from "@t3tools/shared/workflowRunLinks";
 import { Link } from "@tanstack/react-router";
 import { AssistantCitationEmbed } from "./chat/AssistantCitationChip";
 import { MarkdownThreadLink } from "./chat/MarkdownThreadLink";
+import { OpenBotThreadLinkChip } from "~/openbot/OpenBotThreadLinkChip";
+import { parseOpenBotThreadLink } from "~/openbot/openBotThreadLinks";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { artifactTemplateFromHastProperties } from "@t3tools/shared/codexArtifactTemplates";
 import {
@@ -479,6 +481,7 @@ function markdownUrlTransform(href: string) {
   if (parseAssistantCitationHref(href)) return href;
   if (parseComposerContextHref(href)) return href;
   if (parseThreadLinkHref(href)) return href;
+  if (parseOpenBotThreadLink(href)) return href;
   if (isWindowsDrivePathHref(href)) return href;
   if (isLocalEditorFileHref(href)) return href;
   if (parseMarkdownSandboxFileLink(href)) return href;
@@ -1635,6 +1638,10 @@ const CHAT_MARKDOWN_COMPONENTS = {
       ) : (
         <span>{label ?? gt`Thread`}</span>
       );
+    }
+    const openBotThread = href ? parseOpenBotThreadLink(href) : null;
+    if (openBotThread) {
+      return <OpenBotThreadLinkChip link={openBotThread} label={hastPlainTextDeep(node)} />;
     }
     const contextReference = href ? parseComposerContextHref(href) : null;
     if (contextReference) {

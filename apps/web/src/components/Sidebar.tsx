@@ -257,6 +257,7 @@ import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { blockConfirmationShortcut, isInsideKeybindingCapture } from "../shortcuts/dispatcher";
 import { Button } from "./ui/button";
 import { SidebarContent, SidebarGroup, SidebarMenuButton, useSidebarMobile } from "./ui/sidebar";
+import { OpenBotSidebarSection } from "../openbot/OpenBotSidebarSection";
 import { textDirection } from "../textDirection";
 import {
   joinableGroups,
@@ -3806,6 +3807,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           </SidebarGroup>
         }
       >
+        <OpenBotSidebarSection hidden={showRecentSearches} />
         <SidebarGroup className="flex-1" role="presentation">
           {showRecentSearches ? (
             <>

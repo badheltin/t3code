@@ -275,6 +275,8 @@ const EFFECT_RULES = {
 } as const;
 
 export const lintIgnorePatterns = [
+  // Solid code compiled inside .openbot-src; check it with openbot-embed/tsconfig.json.
+  "openbot-embed/**",
   ".repos",
   ".repos/**",
   "infra/task-cache/vendor/**",

@@ -7,6 +7,8 @@ import { Atom } from "effect/reactivity";
 import { brandProviderInstanceEntries, deriveProviderInstanceEntries } from "~/providerInstances";
 import { serverEnvironment } from "~/state/server";
 import { contextChipAccentWithHueOf } from "~/themePalette";
+import { OpenBotMentionChip } from "~/openbot/OpenBotMention";
+import { OPENBOT_MENTION_INSTANCE, openBotMentionsAtom } from "~/openbot/openBotMentions";
 import { ContextChipPopover } from "../contextChipParts";
 import { ProviderInstanceIcon, providerLogoColor } from "./ProviderInstanceIcon";
 import { getDisplayModelName } from "./providerIconUtils";
@@ -73,6 +75,8 @@ export const modelMentionKeysAtom = Atom.family((environmentId: string) =>
         provider.models.map((option) => modelMentionKey(provider.instanceId, option.slug)),
       ),
     );
+    for (const { slug } of get(openBotMentionsAtom).bots)
+      next.add(modelMentionKey(OPENBOT_MENTION_INSTANCE, slug));
     const previous = Option.getOrNull(get.self<ReadonlySet<string>>());
     return previous && previous.size === next.size && [...next].every((key) => previous.has(key))
       ? previous
@@ -97,6 +101,8 @@ export function ModelMentionChip(props: {
       `${props.environmentId ?? ""}\u0000${modelMentionKey(props.instanceId, props.model)}`,
     ),
   );
+  if (props.instanceId === OPENBOT_MENTION_INSTANCE)
+    return <OpenBotMentionChip slug={props.model} source={props.source} />;
   if (!presentation) return props.source;
   const accent = logoAccent(presentation.driverKind);
   return (
