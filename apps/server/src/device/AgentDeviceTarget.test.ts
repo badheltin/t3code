@@ -40,7 +40,7 @@ const listeningPort = Effect.acquireRelease(
 
 describe("host-bound agent commands", () => {
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-    "runs both desktop hops as Node with a stripped environment, preserving arguments and exit code",
+    "runs the desktop app once as Node with a stripped environment, preserving arguments and exit code",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -49,7 +49,7 @@ describe("host-bound agent commands", () => {
         const dir = path.join(temp, "quotes '\" $HOME `literal`");
         yield* fs.makeDirectory(dir);
         const desktopApp = path.join(dir, "T3 Code");
-        // Dropping Node mode after checking it forces each hop to set it independently.
+        // Dropping Node mode after checking it makes a second start of the desktop app fail.
         yield* fs.writeFileString(
           desktopApp,
           `#!/bin/sh
@@ -336,5 +336,53 @@ if (process.env.AGENT_DEVICE_DAEMON_BASE_URL) process.exit(2);`,
       expect(Exit.isFailure(failed)).toBe(true);
       expect(yield* entries).toEqual([path.basename(file)]);
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
+  it.live.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "runs agent-device in the launcher's process, so a signal to the launcher stops it",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-device-signals-" });
+        const entryPath = path.join(dir, "cli.mjs");
+        yield* fs.writeFileString(
+          entryPath,
+          "console.log(String(process.pid)); setInterval(() => {}, 10_000);",
+        );
+        const cmd = yield* bindAgentDeviceLauncher({
+          entryPath,
+          stateDir: dir,
+          session: "t3-signals",
+          targetArgs: ["--config", "/h.json", "--session", "t3-signals"],
+        });
+        const launcher = yield* Effect.acquireRelease(
+          Effect.sync(() =>
+            NodeChildProcess.spawn(
+              process.execPath,
+              [path.join(path.dirname(cmd), "agent-device-launcher.mjs"), "snapshot"],
+              { stdio: ["ignore", "pipe", "ignore"] },
+            ),
+          ),
+          (launcher) => Effect.sync(() => launcher.kill("SIGKILL")),
+        );
+        const exited = new Promise((resolve) =>
+          launcher.once("exit", (code, signal) => resolve({ code, signal })),
+        );
+        const agentDevicePid = yield* Effect.promise(
+          () =>
+            new Promise<number>((resolve) =>
+              launcher.stdout.once("data", (chunk: Buffer) => resolve(Number(chunk.toString()))),
+            ),
+        );
+        expect(agentDevicePid).toBe(launcher.pid);
+        launcher.kill("SIGTERM");
+        expect(yield* Effect.promise(() => exited)).toEqual({ code: null, signal: "SIGTERM" });
+      }).pipe(
+        Effect.scoped,
+        Effect.provideService(HostProcess.IsExecutable, false),
+        Effect.provideService(HostProcess.ExecutablePath, process.execPath),
+        Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      ),
   );
 });

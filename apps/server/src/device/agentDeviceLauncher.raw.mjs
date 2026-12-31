@@ -1,7 +1,7 @@
-import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
-const { entry, bound, valueFlags, staleRuntime, node } = __options__;
+import * as NodeURL from "node:url";
+const { entry, bound, valueFlags, staleRuntime } = __options__;
 const refused = new Map([
   ["cdp", ["--platform", "--udid", "--config", "--session"]],
   ["connection", ["--platform", "--udid"]],
@@ -126,15 +126,9 @@ if (local) {
     process.exit(1);
   }
 }
-const env = { ...process.env, ELECTRON_RUN_AS_NODE: "1" };
-delete env.AGENT_DEVICE_DAEMON_BASE_URL;
-delete env.AGENT_DEVICE_DAEMON_AUTH_TOKEN;
-delete env.AGENT_DEVICE_CONFIG;
-const child = NodeChildProcess.spawn(node, [entry, ...command], { stdio: "inherit", env });
-child.on("error", (error) => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
-child.on("exit", (code) => {
-  process.exitCode = code ?? 1;
-});
+delete process.env.AGENT_DEVICE_DAEMON_BASE_URL;
+delete process.env.AGENT_DEVICE_DAEMON_AUTH_TOKEN;
+delete process.env.AGENT_DEVICE_CONFIG;
+// Runs in this process: a second Node start would slow every command, and signals reach agent-device directly.
+process.argv = [process.argv[0], entry, ...command];
+await import(NodeURL.pathToFileURL(entry).href);

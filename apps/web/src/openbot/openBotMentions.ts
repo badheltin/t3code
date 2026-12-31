@@ -1,6 +1,7 @@
-import { type EnvironmentId, ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { ComposerCommandItem } from "../components/chat/ComposerCommandMenu";
 import type { OpenBotAgentSummary } from "./openbot-api.types";
@@ -98,6 +99,7 @@ export function withOpenBotMentions(
       acpRegistryIconUrl: undefined,
       label: agent.name,
       description: agent.title?.trim() || "OpenBot",
+      modelSearchText: `openbot ${agent.name}`.toLowerCase(),
     }));
   if (bots.length === 0) return items;
   const at =
