@@ -1,14 +1,14 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { Bot } from "@t3tools/contracts/settings";
 import { useRouter } from "@tanstack/react-router";
-import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
-import { useLocalStorage } from "../hooks/useLocalStorage";
-import { useQuietThreadShell } from "../state/entities";
+import { usePrimarySettings, useUpdatePrimarySettings } from "../hooks/useSettings";
+import { useProjects, useQuietThreadShell } from "../state/entities";
+import { usePrimaryEnvironmentId } from "../state/environments";
 import { randomUUID } from "../lib/utils";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { Button } from "../components/ui/button";
@@ -24,22 +24,13 @@ import { Input } from "../components/ui/input";
 import { Textarea } from "../components/ui/textarea";
 import { BotMascot } from "./BotMascot";
 
-const Bot = Schema.Struct({
-  id: Schema.String,
-  name: Schema.String,
-  instructions: Schema.String,
-  /** The bot's ongoing conversation, once one was started. */
-  thread: Schema.NullOr(Schema.Struct({ environmentId: EnvironmentId, threadId: ThreadId })),
-});
-type Bot = typeof Bot.Type;
-
-const NO_BOTS: readonly Bot[] = [];
-const Bots = Schema.Array(Bot);
-
-// ponytail: bots live in this device's localStorage; move to server settings to sync machines.
+// Bots live in the primary environment's settings; its server gives their threads identity and memory.
 export function BotRow() {
   const gt = useGT();
-  const [bots, setBots] = useLocalStorage("t3code:bots:v1", NO_BOTS, Bots);
+  const bots = usePrimarySettings((settings) => settings.bots);
+  const updateSettings = useUpdatePrimarySettings();
+  const setBots = (next: (all: readonly Bot[]) => readonly Bot[]) =>
+    void updateSettings({ bots: next(bots) });
   const [editing, setEditing] = useState<Bot | null>(null);
 
   const save = (bot: Bot) =>
@@ -59,7 +50,7 @@ export function BotRow() {
         size="icon"
         aria-label={gt`New bot`}
         title={gt`New bot`}
-        onClick={() => setEditing({ id: randomUUID(), name: "", instructions: "", thread: null })}
+        onClick={() => setEditing({ id: randomUUID(), name: "", instructions: "", threadId: null })}
       >
         <PlusIcon />
       </Button>
@@ -89,7 +80,9 @@ function BotTile({
   const gt = useGT();
   const router = useRouter();
   const { defaultProjectRef, handleNewThread } = useHandleNewThread();
-  const ref = bot.thread ? scopeThreadRef(bot.thread.environmentId, bot.thread.threadId) : null;
+  const environmentId = usePrimaryEnvironmentId();
+  const projects = useProjects();
+  const ref = bot.threadId && environmentId ? scopeThreadRef(environmentId, bot.threadId) : null;
   const shell = useQuietThreadShell(ref);
 
   const open = async () => {
@@ -101,16 +94,15 @@ function BotTile({
       });
       return;
     }
-    if (!defaultProjectRef) return;
-    const created = await handleNewThread(defaultProjectRef, {
-      prompt: `${gt`You are ${bot.name}.`} ${bot.instructions}\n\n`,
-    });
-    if (created) {
-      onSave({
-        ...bot,
-        thread: { environmentId: defaultProjectRef.environmentId, threadId: created.threadId },
-      });
-    }
+    // The thread has to live on the server that knows the bot.
+    const own = projects.find((project) => project.environmentId === environmentId);
+    const project =
+      defaultProjectRef?.environmentId === environmentId
+        ? defaultProjectRef
+        : own && scopeProjectRef(own.environmentId, own.id);
+    if (!project) return;
+    const created = await handleNewThread(project, { environmentSelection: "manual" });
+    if (created) onSave({ ...bot, threadId: created.threadId });
   };
 
   return (
@@ -190,7 +182,7 @@ function BotDialog({
               </Button>
               <Button
                 variant="ghost"
-                onClick={() => finish(() => onSave({ ...bot, thread: null }))}
+                onClick={() => finish(() => onSave({ ...bot, threadId: null }))}
               >
                 <T>Reset chat</T>
               </Button>

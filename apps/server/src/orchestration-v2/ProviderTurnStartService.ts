@@ -56,6 +56,7 @@ import * as Struct from "effect/Struct";
 import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ServerConfig from "../config.ts";
+import { botPreamble } from "./botPreamble.ts";
 import {
   CLAUDE_PROVIDER,
   CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
@@ -581,6 +582,7 @@ export const layer: Layer.Layer<
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     const backgroundCompactions = yield* BackgroundCompactionService.BackgroundCompactions;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const serverConfig = yield* ServerConfig.ServerConfig;
 
     // Build draining callbacks outside startup scope so they cannot retain full thread history.
     const makeRunControls = (input: {
@@ -3944,6 +3946,19 @@ export const layer: Layer.Layer<
         deliveredItemIds,
         retryHandoff,
       };
+      // A settings or memory file that cannot be read must not stop the turn.
+      const botContextFor = Effect.gen(function* () {
+        const { bots } = yield* serverSettings.getSettings;
+        const bot = bots.find((candidate) => candidate.threadId === projection.thread.id);
+        if (bot === undefined) return "";
+        const directory = path.join(serverConfig.stateDir, "bots");
+        const memoryPath = path.join(directory, `${bot.id}.md`);
+        yield* fileSystem.makeDirectory(directory, { recursive: true });
+        const memory = yield* fileSystem
+          .readFileString(memoryPath)
+          .pipe(Effect.orElseSucceed(() => ""));
+        return botPreamble(bot, bots, memoryPath, memory);
+      }).pipe(Effect.orElseSucceed(() => ""));
       const startWithHandoffs = Effect.fn("ProviderTurnStartService.startWithHandoffs")(
         function* (turnInput: Parameters<typeof session.startTurn>[0], compact = false) {
           const { providerThread: targetThread, retryHandoff } = deliveryTarget;
@@ -4022,7 +4037,9 @@ export const layer: Layer.Layer<
           const ownText = turnInput.resume ? userText : turnInput.message.text;
           const requestText =
             turnInput.resume && prompted && ownText === "" ? RESUME_PROMPT : ownText;
-          const text = slashCommand ? ownText : withInlineContext(context, requestText);
+          const prompt = slashCommand ? ownText : withInlineContext(context, requestText);
+          const botContext = slashCommand || turnInput.resume ? "" : yield* botContextFor;
+          const text = botContext + prompt;
           let ranBareCommand = false;
           // A command may ignore its arguments, so anything added to the user's words (a file, a
           // joined steer, context) needs the full prompt.
