@@ -1,10 +1,8 @@
 import { X } from "lucide-react";
-import { useEffect, useRef } from "react";
 import { useGT } from "gt-react";
 
 import { cn } from "../lib/utils";
-import { loadOpenBotEmbed } from "./loadOpenBotEmbed";
-import { useOpenBotBridge } from "./OpenBotProvider";
+import { BotMascot } from "./BotMascot";
 import type { OpenBotAgentSummary } from "./openbot-api.types";
 
 interface OpenBotAvatarProps {
@@ -21,27 +19,6 @@ export function OpenBotAvatar({
   className,
 }: OpenBotAvatarProps) {
   const gt = useGT();
-  const bridge = useOpenBotBridge();
-  const mountRef = useRef<HTMLDivElement>(null);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mounts OpenBot's real static AgentAvatar into a dedicated empty DOM node
-  useEffect(() => {
-    const el = mountRef.current;
-    if (!el || !bridge || agent.avatarUrl) return;
-    let disposed = false;
-    let handle: { dispose(): void } | null = null;
-    void loadOpenBotEmbed()
-      .then((mod) => {
-        if (disposed || !el.isConnected) return;
-        handle = mod.mountOpenBotAvatar(el, { bridge, agentId: agent.id, size });
-      })
-      .catch(() => undefined);
-    return () => {
-      disposed = true;
-      handle?.dispose();
-    };
-  }, [bridge, agent.id, agent.avatarUrl, size]);
-
   const isFailed = agent.status === "failed";
   const isWorking = agent.status === "working";
   const hasPrompt = agent.pendingPromptCount > 0;
@@ -54,7 +31,7 @@ export function OpenBotAvatar({
       {agent.avatarUrl ? (
         <img src={agent.avatarUrl} alt="" className="size-full rounded-xl object-cover" />
       ) : (
-        <div ref={mountRef} className="size-full" style={{ width: size, height: size }} />
+        <BotMascot seed={agent.id} />
       )}
 
       {showStatusBadge && isFailed && !hasPrompt ? (
